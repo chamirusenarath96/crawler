@@ -118,6 +118,134 @@ npm run crawl -- --spec=specs/my-site.spec.yml
 npm run validate:specs
 ```
 
+### Generate a Spec with AI (Cursor Agent)
+
+You don't have to write spec files by hand. Open this project in Cursor and ask the agent to generate one for you:
+
+1. Give the agent a URL and describe what data you want to extract.
+2. The agent will use the browser tool to visit the page, inspect the DOM structure, identify CSS selectors or API endpoints, and generate a complete spec file.
+3. The agent references the [Writing Crawler Specs](.cursor/skills/writing-crawler-specs/SKILL.md) skill automatically for correct schema and conventions.
+
+**Example prompt:**
+
+> "Crawl https://news.ycombinator.com and extract story titles, links, and scores. Generate a spec file for it."
+
+The agent will:
+- Navigate to the URL and take a snapshot of the page structure
+- Identify the right CSS selectors (e.g., `.athing`, `.titleline > a`, `.score`)
+- Generate a valid `specs/hackernews.spec.yml` with proper selector configs, transforms, and output settings
+- Validate the spec with `npm run validate:specs`
+
+This turns the agent into a **spec generator** -- you describe *what* you want, and it produces the *how* as a tested spec file ready to run.
+
+---
+
+## How the Crawlers Work
+
+The framework ships with two crawler strategies. Each one handles a different kind of data source. They share the same interface (`ICrawlerStrategy`), so the engine treats them identically -- it just dispatches to the right one based on the `type` field in your spec.
+
+### CSS Selector Crawler (`type: css`)
+
+**When to use:** The data you want is rendered as HTML on a web page.
+
+**How it works:**
+
+1. **Fetch** -- Makes an HTTP GET request to the target URL using axios. Sends a configurable `User-Agent` header and respects timeouts.
+2. **Parse** -- Loads the full HTML response into [cheerio](https://cheerio.js.org/), a fast server-side DOM parser (no browser needed, no JavaScript execution).
+3. **Extract** -- Walks through each selector definition in your spec:
+   - A **simple selector** like `{ selector: "h1" }` finds the first `<h1>` and returns its text content.
+   - Adding `attribute: "href"` pulls an attribute value instead of text.
+   - Setting `multiple: true` returns an array of all matching elements instead of just the first.
+   - **Nested children** let you scope selectors within a parent. For example, selecting `.product-card` with children `{ name: { selector: ".title" }, price: { selector: ".price" } }` iterates over every `.product-card` and extracts structured objects from each one.
+4. **Transform** -- Optional per-field transforms clean up the raw text: `number` strips non-numeric characters and parses a float, `integer` parses an int, `trim`/`lowercase`/`uppercase` adjust strings, `json` parses embedded JSON.
+
+**Strengths:** Fast, lightweight, no headless browser overhead. Ideal for server-rendered pages, static sites, and any page whose content is in the initial HTML response.
+
+**Limitations:** Cannot execute JavaScript. If the page loads data dynamically via client-side JS (SPAs, infinite scroll), the content won't be in the HTML response. For those cases, either use the API crawler to hit the underlying API directly, or register a custom Puppeteer/Playwright strategy.
+
+**Example flow:**
+
+```
+spec target: { url: "https://shop.example.com/products", type: "css", selectors: { ... } }
+     │
+     ▼
+  axios.get("https://shop.example.com/products")
+     │
+     ▼
+  cheerio.load(html)    ──►  $(".product-card") ──► [{name, price, link}, ...]
+     │
+     ▼
+  CrawlResult { success: true, data: { products: [...] } }
+```
+
+### REST API Crawler (`type: api`)
+
+**When to use:** The data is available through a JSON/REST API endpoint -- either a public API, or the underlying API that a website's frontend calls.
+
+**How it works:**
+
+1. **Request** -- Makes an HTTP request using axios with the configured `method` (GET, POST, PUT, DELETE), custom `headers`, and optional `body`. This lets you call authenticated APIs by passing tokens in headers.
+2. **Receive** -- Parses the JSON response automatically.
+3. **Map** -- If `responseMapping` is defined, it extracts specific fields from deeply nested responses using dot-path notation:
+   - `"data.results"` traverses into `response.data.results`
+   - `"data.items[0].title"` accesses array elements by index
+   - Without a mapping, the entire response body is used as-is.
+
+**Strengths:** Clean structured data, no HTML parsing ambiguity, works with authenticated endpoints, handles pagination APIs, can POST search queries or filter parameters.
+
+**Limitations:** Requires knowing the API endpoint URL. Some sites don't expose public APIs, so you'd fall back to CSS crawling.
+
+**Example flow:**
+
+```
+spec target: { url: "https://api.example.com/v2/products", type: "api", method: "GET",
+               headers: { Authorization: "Bearer ${TOKEN}" },
+               responseMapping: { items: "data.products", total: "meta.count" } }
+     │
+     ▼
+  axios({ method: "GET", url: "...", headers: { Authorization: "Bearer ..." } })
+     │
+     ▼
+  response.data = { data: { products: [...] }, meta: { count: 42 } }
+     │
+     ▼
+  applyMapping ──►  { items: [...products], total: 42 }
+     │
+     ▼
+  CrawlResult { success: true, data: { items: [...], total: 42 } }
+```
+
+### Custom Crawler (`type: custom`)
+
+**When to use:** Neither CSS parsing nor API calls cover your use case -- you need a headless browser (Puppeteer, Playwright), a WebSocket connection, or any other fetching mechanism.
+
+**How it works:** You implement the `ICrawlerStrategy` interface with a single `crawl(url, config)` method and register it with the `CrawlerFactory`. The engine then dispatches to your strategy whenever a spec target uses your registered type name.
+
+```typescript
+crawlerFactory.register("puppeteer", new PuppeteerCrawler(logger));
+```
+
+Then in your spec:
+
+```yaml
+targets:
+  - url: https://spa-site.com/dashboard
+    type: puppeteer   # matches the registered name
+```
+
+### Choosing the Right Crawler
+
+| Scenario | Recommended Type |
+|----------|-----------------|
+| Static HTML page, server-rendered content | `css` |
+| Public REST/JSON API | `api` |
+| Authenticated API with Bearer tokens | `api` with `headers` |
+| Single-page app (React, Vue, Angular) | `custom` (Puppeteer/Playwright) |
+| Data behind login forms | `custom` (headless browser with session handling) |
+| Mix of HTML scraping + API enrichment | Multiple targets: `css` + `api` in one spec |
+
+---
+
 ## Spec Reference
 
 ### Target Types
