@@ -1,0 +1,80 @@
+# =============================================================================
+# Testing Spec - Defines the testing strategy for crawler specs
+# =============================================================================
+#
+# This spec outlines how to write tests for crawlers built with this framework.
+#
+# Skills referenced:
+#   - .cursor/skills/testing-crawlers/SKILL.md
+#   - .cursor/skills/writing-crawler-specs/SKILL.md
+#
+# =============================================================================
+# TESTING LAYERS
+# =============================================================================
+#
+# 1. UNIT TESTS (tests/unit/)
+#    - Test individual components in isolation
+#    - Mock all external dependencies (HTTP, database)
+#    - Fast execution, no network or DB required
+#
+#    Components to test:
+#    - CSS Selector Crawler: selector extraction, transforms, nested children
+#    - API Crawler: HTTP methods, response mapping, error handling
+#    - Spec Loader: YAML/JSON parsing, validation, error messages
+#    - Crawler Engine: parallel execution, retries, event firing
+#    - MongoDB Adapter: CRUD operations (mocked MongoClient)
+#    - Logger: log levels, child loggers, context
+#    - Config: env loading, defaults, validation
+#
+# 2. COMPONENT TESTS (tests/component/)
+#    - Test component interactions within a layer
+#    - Use nock for HTTP mocking, in-memory DB stubs
+#    - Validate spec-to-execution pipeline
+#
+#    Scenarios to test:
+#    - Load spec -> validate -> execute CSS crawl -> verify output
+#    - Load spec -> validate -> execute API crawl -> verify output
+#    - Parallel execution of multiple targets
+#    - Error recovery and retry behavior
+#    - Output transform pipeline (pick, omit, rename)
+#
+# =============================================================================
+# MOCKING STRATEGY
+# =============================================================================
+#
+# HTTP Requests:
+#   Use `nock` to intercept and mock HTTP requests
+#   Create fixture HTML/JSON files for consistent test data
+#
+# Database:
+#   Create an InMemoryDatabaseAdapter implementing IDatabaseAdapter
+#   Use it as a drop-in replacement in tests
+#
+# Vendor:
+#   Use LocalVendor for all tests (no GitHub Actions dependency)
+#
+# =============================================================================
+# FILE STRUCTURE
+# =============================================================================
+#
+# tests/
+# ├── specs/
+# │   └── testing.spec.yml        # This file
+# ├── fixtures/
+# │   ├── sample-page.html        # HTML fixture for CSS tests
+# │   └── sample-api-response.json # JSON fixture for API tests
+# ├── helpers/
+# │   └── in-memory-database.ts   # In-memory database adapter
+# ├── unit/
+# │   ├── crawlers/
+# │   │   ├── css-selector.crawler.test.ts
+# │   │   └── api.crawler.test.ts
+# │   ├── engine/
+# │   │   └── crawler-engine.test.ts
+# │   ├── spec/
+# │   │   └── spec-loader.test.ts
+# │   └── database/
+# │       └── mongodb.adapter.test.ts
+# └── component/
+#     ├── css-crawl-pipeline.test.ts
+#     └── api-crawl-pipeline.test.ts

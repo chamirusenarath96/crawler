@@ -1,0 +1,33 @@
+# Example: JSONPlaceholder API crawler
+# This demonstrates REST API crawling with response mapping
+
+id: jsonplaceholder-posts
+name: JSONPlaceholder Posts
+description: Fetches posts from JSONPlaceholder API to demonstrate API crawling
+version: "1.0.0"
+enabled: true
+parallel: true
+maxConcurrency: 3
+tags:
+  - api
+  - example
+
+targets:
+  - url: https://jsonplaceholder.typicode.com/posts?_limit=5
+    type: api
+    method: GET
+    headers:
+      Accept: application/json
+
+  - url: https://jsonplaceholder.typicode.com/users?_limit=5
+    type: api
+    method: GET
+    headers:
+      Accept: application/json
+
+output:
+  collection: jsonplaceholder-data
+  mode: insert
+
+skills:
+  - .cursor/skills/writing-crawler-specs/SKILL.md

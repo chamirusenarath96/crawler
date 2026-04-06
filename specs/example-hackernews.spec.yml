@@ -1,0 +1,42 @@
+# Example: Hacker News front page crawler
+# This demonstrates CSS selector crawling with child selectors
+
+id: hackernews-frontpage
+name: Hacker News Front Page
+description: Crawls the Hacker News front page to extract top stories with titles, URLs, scores, and authors
+version: "1.0.0"
+enabled: true
+parallel: false
+tags:
+  - news
+  - example
+
+targets:
+  - url: https://news.ycombinator.com
+    type: css
+    selectors:
+      stories:
+        selector: ".athing"
+        multiple: true
+        children:
+          title:
+            selector: ".titleline > a"
+          link:
+            selector: ".titleline > a"
+            attribute: href
+          rank:
+            selector: ".rank"
+            transform: integer
+    rateLimit:
+      requestsPerSecond: 1
+      delayMs: 1000
+      retries: 2
+      retryDelayMs: 2000
+
+output:
+  collection: hackernews-stories
+  mode: upsert
+  upsertKey: link
+
+skills:
+  - .cursor/skills/writing-crawler-specs/SKILL.md

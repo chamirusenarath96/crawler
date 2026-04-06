@@ -1,0 +1,35 @@
+---
+description: Crawler framework coding conventions and architecture guidelines
+alwaysApply: true
+---
+
+# Crawler Framework Conventions
+
+## Architecture
+
+- Layered architecture: Core interfaces -> Adapters -> Engine -> Specs
+- All database access through `IDatabaseAdapter` interface
+- All vendor integrations through `IVendorAdapter` interface
+- Crawler strategies implement `ICrawlerStrategy` interface
+- Use factories for creating adapters: `DatabaseFactory`, `VendorFactory`, `CrawlerFactory`
+
+## Adding New Crawlers
+
+1. Create a spec file in `specs/` (copy from `specs/_template.spec.yml`)
+2. Validate with `npm run validate:specs`
+3. Write tests in `tests/unit/` and `tests/component/`
+4. Reference skills in spec: `.cursor/skills/writing-crawler-specs/SKILL.md`
+
+## Testing
+
+- Mock HTTP with nock v13 (not v14)
+- Use `InMemoryDatabase` from `tests/helpers/` instead of real MongoDB
+- Use `MockLogger` from `tests/helpers/` for log assertions
+- Always call `nock.disableNetConnect()` in `beforeAll` and `nock.cleanAll()` in `beforeEach`
+
+## Code Style
+
+- TypeScript strict mode
+- Async/await over raw promises
+- Structured logging with pino (use `logger.child()` for context)
+- Error handling: always catch and return structured `CrawlResult` with `success: false`

@@ -1,0 +1,16 @@
+---
+description: Rules for writing and editing crawler spec files
+globs: specs/**/*.yml,specs/**/*.yaml,specs/**/*.json
+alwaysApply: false
+---
+
+# Spec File Rules
+
+- Every spec must have: id, name, description, version, enabled, targets, output
+- Target type must be "css" or "api" (or "custom" with registered strategy)
+- CSS targets need `selectors` with at least one field
+- API targets need `method` (default GET)
+- Files prefixed with `_` are skipped by the loader (templates, drafts)
+- Use `enabled: false` to disable without removing
+- Reference skills in the `skills` field for AI guidance
+- Validate with `npm run validate:specs` before committing

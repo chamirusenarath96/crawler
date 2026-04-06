@@ -1,0 +1,105 @@
+# =============================================================================
+# Crawler Spec Template
+# =============================================================================
+# Copy this file and rename it to create a new crawler spec.
+# Remove the underscore prefix to enable loading.
+#
+# Refer to skills:
+#   - .cursor/skills/writing-crawler-specs/SKILL.md
+#   - .cursor/skills/testing-crawlers/SKILL.md
+#
+# Spec fields reference:
+#   id:            Unique identifier for this crawler
+#   name:          Human-readable name
+#   description:   What this crawler does
+#   version:       Semantic version of this spec
+#   enabled:       Set to true to include in scheduled runs
+#   parallel:      Run targets concurrently
+#   maxConcurrency: Max parallel requests (default: 5)
+#   timeout:       Request timeout in ms (default: 30000)
+#   retries:       Number of retry attempts (default: 3)
+#   tags:          Tags for filtering/grouping specs
+#   skills:        List of Cursor skill paths for AI reference
+#
+# =============================================================================
+
+id: my-crawler
+name: My Crawler
+description: Describe what this crawler does
+version: "1.0.0"
+enabled: false
+parallel: false
+maxConcurrency: 5
+timeout: 30000
+retries: 3
+tags:
+  - example
+
+# Targets define what to crawl
+targets:
+  # --- CSS Selector Target ---
+  - url: https://example.com
+    type: css
+    selectors:
+      title:
+        selector: h1
+      description:
+        selector: "meta[name='description']"
+        attribute: content
+      links:
+        selector: a
+        attribute: href
+        multiple: true
+      items:
+        selector: ".item"
+        multiple: true
+        children:
+          name:
+            selector: ".item-name"
+          price:
+            selector: ".item-price"
+            transform: number
+          link:
+            selector: a
+            attribute: href
+    # Optional pagination
+    # pagination:
+    #   type: css-next
+    #   nextSelector: "a.next-page"
+    #   maxPages: 10
+    rateLimit:
+      requestsPerSecond: 2
+      delayMs: 500
+      retries: 3
+      retryDelayMs: 1000
+
+  # --- REST API Target ---
+  # - url: https://api.example.com/data
+  #   type: api
+  #   method: GET
+  #   headers:
+  #     Authorization: "Bearer ${API_TOKEN}"
+  #   responseMapping:
+  #     items: data.results
+  #     total: data.total
+  #     nextPage: data.pagination.next
+
+# Output configuration
+output:
+  collection: my-collection
+  mode: upsert          # "insert" or "upsert"
+  upsertKey: url        # field to match for upserts
+  transform:
+    pick:               # only keep these fields (optional)
+      - title
+      - description
+      - links
+    # omit:             # remove these fields (optional)
+    #   - internal_id
+    rename:             # rename fields (optional)
+      links: urls
+
+# Skills for AI-assisted development
+skills:
+  - .cursor/skills/writing-crawler-specs/SKILL.md
+  - .cursor/skills/testing-crawlers/SKILL.md

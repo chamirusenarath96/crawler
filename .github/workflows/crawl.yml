@@ -1,0 +1,82 @@
+name: Scheduled Crawler
+
+on:
+  schedule:
+    # Run every 6 hours
+    - cron: "0 */6 * * *"
+  workflow_dispatch:
+    inputs:
+      spec:
+        description: "Specific spec file to run (optional, runs all if empty)"
+        required: false
+        type: string
+
+env:
+  NODE_VERSION: "20"
+
+jobs:
+  crawl:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Validate specs
+        run: npm run validate:specs
+
+      - name: Build
+        run: npm run build
+
+      - name: Run crawler
+        env:
+          MONGODB_URI: ${{ secrets.MONGODB_URI }}
+          MONGODB_DATABASE: ${{ secrets.MONGODB_DATABASE }}
+          LOG_LEVEL: "info"
+          LOG_PRETTY: "false"
+          MAX_CONCURRENCY: "5"
+          CRAWL_TIMEOUT: "30000"
+          CRAWL_RETRIES: "3"
+        run: |
+          if [ -n "${{ github.event.inputs.spec }}" ]; then
+            node dist/index.js --spec=${{ github.event.inputs.spec }}
+          else
+            node dist/index.js
+          fi
+
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run tests
+        run: npm test
+
+      - name: Upload coverage
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage
+          path: coverage/

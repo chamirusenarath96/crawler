@@ -1,0 +1,16 @@
+{
+  "data": {
+    "results": [
+      { "id": 1, "title": "First Post", "body": "Content of first post" },
+      { "id": 2, "title": "Second Post", "body": "Content of second post" },
+      { "id": 3, "title": "Third Post", "body": "Content of third post" }
+    ],
+    "total": 3,
+    "pagination": {
+      "page": 1,
+      "perPage": 10,
+      "next": "/api/posts?page=2"
+    }
+  },
+  "status": "ok"
+}
